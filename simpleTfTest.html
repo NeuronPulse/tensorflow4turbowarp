@@ -1,0 +1,46 @@
+<html>
+  <head>
+    <title>Simple TensorFlow.js Test</title>
+  </head>
+  <body>
+    <h1>Simple TensorFlow.js Test</h1>
+    <p>Status: <span id="status">Loading...</span></p>
+    <div id="output"></div>
+
+    <script src="./tf.min.js"></script>
+    <script>
+      // 检查TensorFlow.js是否成功加载
+      function checkTfLoad() {
+        if (typeof tf !== 'undefined') {
+          document.getElementById('status').textContent = 'Successfully loaded!';
+          document.getElementById('status').style.color = 'green';
+
+          // 执行简单的张量操作
+          try {
+            const a = tf.tensor1d([1, 2, 3]);
+            const b = tf.tensor1d([4, 5, 6]);
+            const c = a.add(b);
+
+            document.getElementById('output').innerHTML += '<p>Tensor a: ' + a.toString() + '</p>';
+            document.getElementById('output').innerHTML += '<p>Tensor b: ' + b.toString() + '</p>';
+            document.getElementById('output').innerHTML += '<p>a + b = ' + c.toString() + '</p>';
+
+            // 释放内存
+            a.dispose();
+            b.dispose();
+            c.dispose();
+          } catch (e) {
+            document.getElementById('output').innerHTML += '<p style="color: red;">Error during tensor operation: ' + e.message + '</p>';
+          }
+        } else {
+          document.getElementById('status').textContent = 'Failed to load TensorFlow.js';
+          document.getElementById('status').style.color = 'red';
+          document.getElementById('output').innerHTML += '<p>Please check if tf.min.js is in the same directory as this HTML file.</p>';
+        }
+      }
+
+      // 页面加载完成后检查
+      window.addEventListener('load', checkTfLoad);
+    </script>
+  </body>
+</html>

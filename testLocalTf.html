@@ -1,0 +1,37 @@
+<html>
+  <head>
+    <!-- Load local TensorFlow.js -->
+    <script src="./tf.min.js"></script>
+
+    <!-- Test script -->
+    <script>
+      // Wait for the page to load
+      document.addEventListener('DOMContentLoaded', function() {
+        // Check if tf is available
+        if (typeof tf !== 'undefined') {
+          console.log('TensorFlow.js loaded successfully!');
+          document.body.innerHTML += '<h1>TensorFlow.js loaded successfully!</h1>';
+
+          // Create a simple tensor
+          const tensor = tf.tensor([1, 2, 3, 4]);
+          document.body.innerHTML += '<p>Created tensor: ' + tensor.toString() + '</p>';
+
+          // Perform a simple operation
+          const result = tensor.square();
+          result.print();
+          document.body.innerHTML += '<p>Squared tensor: ' + result.toString() + '</p>';
+
+          // Dispose tensors to free memory
+          tensor.dispose();
+          result.dispose();
+        } else {
+          console.error('Failed to load TensorFlow.js');
+          document.body.innerHTML += '<h1>Failed to load TensorFlow.js</h1>';
+        }
+      });
+    </script>
+  </head>
+  <body>
+    <h2>Testing local TensorFlow.js loading...</h2>
+  </body>
+</html>

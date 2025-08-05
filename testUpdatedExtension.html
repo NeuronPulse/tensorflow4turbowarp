@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test TensorFlow.js TurboWarp Extension</title>
+    <script src="https://unpkg.com/@turbowarp/scratch-vm@0.2.0/dist/scratch-vm.js"></script>
+    <script src="https://unpkg.com/@turbowarp/scratch-render@0.2.0/dist/scratch-render.js"></script>
+    <script src="https://unpkg.com/@turbowarp/scratch-audio@0.2.0/dist/scratch-audio.js"></script>
+    <script src="https://unpkg.com/@turbowarp/scratch-storage@0.2.0/dist/scratch-storage.js"></script>
+    <script src="https://unpkg.com/@turbowarp/scratch-gui@0.2.0/dist/scratch-gui.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 20px;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .test-section {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+        button {
+            background-color: #007BAF;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #005F8C;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        #output {
+            background-color: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            height: 200px;
+            overflow-y: auto;
+        }
+        .status-container {
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        .status-loaded {
+            background-color: #4CAF50;
+        }
+        .status-not-loaded {
+            background-color: #F44336;
+        }
+        .log-container {
+            margin-top: 30px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .log-header {
+            background-color: #f0f0f0;
+            padding: 10px;
+            font-weight: bold;
+            border-bottom: 1px solid #ddd;
+        }
+        #consoleLog {
+            height: 300px;
+            overflow-y: auto;
+            background-color: #222;
+            color: #fff;
+            padding: 10px;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Test TensorFlow.js TurboWarp Extension</h1>
+
+        <div class="status-container">
+            <h3>Loading Status</h3>
+            <p><span class="status-indicator status-not-loaded" id="tfGlobalStatus"></span> TensorFlow.js Global: <span id="tfGlobalStatusText">Not loaded</span></p>
+            <p><span class="status-indicator status-not-loaded" id="extensionLoadedStatus"></span> Extension isLoaded: <span id="extensionLoadedStatusText">false</span></p>
+            <p>TensorFlow version: <span id="tfVersion">Not available</span></p>
+            <p>Extension version: 1.0.1</p>
+        </div>
+        
+        <div class="test-section">
+            <h2>1. Initialize TensorFlow.js</h2>
+            <button id="initBtn">Initialize TensorFlow.js</button>
+            <p>Click to initialize TensorFlow.js. Wait for confirmation before proceeding with other tests.</p>
+        </div>
+        
+        <div class="test-section">
+            <h2>2. Create Tensor</h2>
+            <label for="tensorValues">Tensor Values (comma-separated):</label>
+            <input type="text" id="tensorValues" value="1,2,3,4,5,6">
+            <button id="createTensorBtn">Create Tensor</button>
+        </div>
+        
+        <div class="test-section">
+            <h2>3. Add Tensors</h2>
+            <button id="addTensorsBtn">Add Tensors</button>
+        </div>
+        
+        <div class="test-section">
+            <h2>4. Multiply Tensors</h2>
+            <label for="tensor1Values">Tensor 1 Values (comma-separated 2D matrix, row-major):</label>
+            <input type="text" id="tensor1Values" value="1,2,3,4">
+            <label for="tensor1Shape">Tensor 1 Shape (e.g., 2,2):</label>
+            <input type="text" id="tensor1Shape" value="2,2">
+            <label for="tensor2Values">Tensor 2 Values (comma-separated 2D matrix, row-major):</label>
+            <input type="text" id="tensor2Values" value="5,6,7,8">
+            <label for="tensor2Shape">Tensor 2 Shape (e.g., 2,2):</label>
+            <input type="text" id="tensor2Shape" value="2,2">
+            <button id="multiplyTensorsBtn">Multiply Tensors</button>
+        </div>
+        
+        <div class="test-section">
+            <h2>5. Convert Tensor to String</h2>
+            <button id="tensorToStringBtn">Convert Tensor to String</button>
+        </div>
+        
+        <div class="test-section">
+            <h2>6. Dispose Tensor</h2>
+            <button id="disposeTensorBtn">Dispose Tensor</button>
+        </div>
+        
+        <h2>Output</h2>
+        <div id="output"></div>
+    </div>
+
+    <script src="tensorflow4turbowarp.js"></script>
+    <script>
+        // Create a status update function
+        function updateStatusIndicators() {
+            // Update global TensorFlow.js status
+            const tfGlobalStatus = document.getElementById('tfGlobalStatus');
+            const tfGlobalStatusText = document.getElementById('tfGlobalStatusText');
+            const tfVersion = document.getElementById('tfVersion');
+
+            if (window.tf) {
+                tfGlobalStatus.className = 'status-indicator status-loaded';
+                tfGlobalStatusText.textContent = 'Loaded';
+                tfVersion.textContent = tf.version.tfjs;
+            } else {
+                tfGlobalStatus.className = 'status-indicator status-not-loaded';
+                tfGlobalStatusText.textContent = 'Not loaded';
+                tfVersion.textContent = 'Not available';
+            }
+
+            // Update extension isLoaded status
+            const extensionLoadedStatus = document.getElementById('extensionLoadedStatus');
+            const extensionLoadedStatusText = document.getElementById('extensionLoadedStatusText');
+
+            // Check if extension is registered and loaded
+            if (vm && vm.runtime && vm.runtime.extensions && vm.runtime.extensions['tensorflow4turbowarp']) {
+                const extension = vm.runtime.extensions['tensorflow4turbowarp'];
+                extensionLoadedStatus.className = extension.isLoaded ? 'status-indicator status-loaded' : 'status-indicator status-not-loaded';
+                extensionLoadedStatusText.textContent = extension.isLoaded.toString();
+            } else {
+                extensionLoadedStatus.className = 'status-indicator status-not-loaded';
+                extensionLoadedStatusText.textContent = 'false';
+            }
+        }
+
+        // Override console methods to also display in test page
+        const originalConsoleLog = console.log;
+        const originalConsoleError = console.error;
+        const originalConsoleInfo = console.info;
+
+        console.log = function(...args) {
+            originalConsoleLog.apply(console, args);
+            logToConsole('LOG', args);
+        };
+
+        console.error = function(...args) {
+            originalConsoleError.apply(console, args);
+            logToConsole('ERROR', args, true);
+        };
+
+        console.info = function(...args) {
+            originalConsoleInfo.apply(console, args);
+            logToConsole('INFO', args);
+        };
+
+        function logToConsole(type, args, isError = false) {
+            const logElement = document.getElementById('consoleLog');
+            if (logElement) {
+                const timestamp = new Date().toLocaleTimeString();
+                let message = args.map(arg => {
+                    if (typeof arg === 'object') {
+                        try {
+                            return JSON.stringify(arg);
+                        } catch (e) {
+                            return arg.toString();
+                        }
+                    }
+                    return arg;
+                }).join(' ');
+                const logEntry = `[${timestamp}] [${type}] ${message}\n`;
+                logElement.textContent += logEntry;
+                logElement.scrollTop = logElement.scrollHeight;
+            }
+        }
+        // Create a new VM instance
+        const vm = new window.ScratchVM();
+        
+        // Configure the VM
+        vm.attachRender(new window.ScratchRender(document.createElement('canvas')));
+        vm.attachAudio(new window.ScratchAudio());
+        vm.attachStorage(new window.ScratchStorage());
+        
+        // Start the VM
+        vm.start();
+
+        // Update status indicators every second
+        setInterval(updateStatusIndicators, 1000);
+
+        // Initial status update
+        updateStatusIndicators();
+
+        console.log('Test page loaded successfully');
+        console.log('TensorFlow.js TurboWarp Extension Test v1.0.1');
+        
+        // Variables to store tensor data
+        let tensor1 = null;
+        let tensor2 = null;
+        let resultTensor = null;
+        
+        // Output function
+        function logOutput(message) {
+            const outputDiv = document.getElementById('output');
+            outputDiv.textContent += message + '\n';
+            outputDiv.scrollTop = outputDiv.scrollHeight;
+        }
+        
+        // Clear output
+        function clearOutput() {
+            document.getElementById('output').textContent = '';
+        }
+        
+        // 1. Initialize TensorFlow.js
+        document.getElementById('initBtn').addEventListener('click', async function() {
+            clearOutput();
+            logOutput('Initializing TensorFlow.js...');
+            try {
+                // Check if extension is registered
+                if (!vm.runtime.extensions['tensorflow4turbowarp']) {
+                    throw new Error('TensorFlow4TurboWarp extension not registered');
+                }
+
+                // Get extension instance
+                const extension = vm.runtime.extensions['tensorflow4turbowarp'];
+                logOutput(`Current extension isLoaded status: ${extension.isLoaded}`);
+                logOutput(`Current tf instance: ${extension.tf ? 'Available' : 'Not available'}`);
+
+                // Run the initializeTensorFlow block
+                await vm.runtime.runExtensionOpcode('tensorflow4turbowarp.initializeTensorFlow', {});
+                logOutput('TensorFlow.js initialized successfully!');
+                logOutput(`Updated isLoaded status: ${extension.isLoaded}`);
+                logOutput(`TensorFlow version: ${extension.tf?.version?.tfjs || 'Not available'}`);
+            } catch (error) {
+                logOutput('Error initializing TensorFlow.js: ' + error.message);
+                console.error('Initialization error details:', error);
+            }
+            // Update status indicators
+            updateStatusIndicators();
+        });
+        
+        // 2. Create Tensor
+        document.getElementById('createTensorBtn').addEventListener('click', async function() {
+            clearOutput();
+            try {
+                // Check if extension is loaded
+                if (!vm.runtime.extensions['tensorflow4turbowarp']?.isLoaded) {
+                    throw new Error('TensorFlow.js not loaded. Please initialize first.');
+                }
+
+                const valuesInput = document.getElementById('tensorValues').value;
+                const values = valuesInput.split(',').map(Number);
+                
+                logOutput('Creating tensor with values: ' + JSON.stringify(values));
+                // Run the createTensor block
+                tensor1 = await vm.runtime.runExtensionOpcode('tensorflow4turbowarp.createTensor', {
+                    VALUES: values
+                });
+                logOutput('Tensor created successfully!');
+                logOutput('Tensor ID: ' + tensor1);
+                
+                // Get tensor count
+                const extension = vm.runtime.extensions['tensorflow4turbowarp'];
+                logOutput(`Total tensors created: ${Object.keys(extension.tensors).length}`);
+            } catch (error) {
+                logOutput('Error creating tensor: ' + error.message);
+                console.error('Create tensor error details:', error);
+            }
+        });
+        
+        // 3. Add Tensors
+        document.getElementById('addTensorsBtn').addEventListener('click', async function() {
+            clearOutput();
+            try {
+                // Check if extension is loaded
+                if (!vm.runtime.extensions['tensorflow4turbowarp']?.isLoaded) {
+                    throw new Error('TensorFlow.js not loaded. Please initialize first.');
+                }
+
+                if (!tensor1) {
+                    throw new Error('Please create a tensor first!');
+                }
+            
+                // Create a second tensor for addition
+                const values = [5,6,7,8,9,10];
+                logOutput('Creating second tensor with values: ' + JSON.stringify(values));
+                tensor2 = await vm.runtime.runExtensionOpcode('tensorflow4turbowarp.createTensor', {
+                    VALUES: values
+                });
+                logOutput('Second tensor created successfully! Tensor ID: ' + tensor2);
+                
+                logOutput(`Adding tensor ${tensor1} and tensor ${tensor2}...`);
+                resultTensor = await vm.runtime.runExtensionOpcode('tensorflow4turbowarp.addTensors', {
+                    TENSOR1: tensor1,
+                    TENSOR2: tensor2
+                });
+                logOutput('Tensors added successfully!');
+                logOutput('Result tensor ID: ' + resultTensor);
+                
+                // Convert result to string
+                const resultStr = await vm.runtime.runExtensionOpcode('tensorflow4turbowarp.tensorToString', {
+                    TENSOR: resultTensor
+                });
+                logOutput('Result tensor data: ' + resultStr);
+            } catch (error) {
+                logOutput('Error: ' + error.message);
+                console.error('Add tensors error details:', error);
+            }
+        });
+        
+        // 4. Multiply Tensors
+        document.getElementById('multiplyTensorsBtn').addEventListener('click', async function() {
+            clearOutput();
+            try {
+                // Check if extension is loaded
+                if (!vm.runtime.extensions['tensorflow4turbowarp']?.isLoaded) {
+                    throw new Error('TensorFlow.js not loaded. Please initialize first.');
+                }
+            
+                const tensor1Values = document.getElementById('tensor1Values').value.split(',').map(Number);
+                const tensor1Shape = document.getElementById('tensor1Shape').value.split(',').map(Number);
+                const tensor2Values = document.getElementById('tensor2Values').value.split(',').map(Number);
+                const tensor2Shape = document.getElementById('tensor2Shape').value.split(',').map(Number);
+            
+                logOutput('Creating first matrix tensor with shape ' + JSON.stringify(tensor1Shape) + ' and values: ' + JSON.stringify(tensor1Values));
+                logOutput('Creating second matrix tensor with shape ' + JSON.stringify(tensor2Shape) + ' and values: ' + JSON.stringify(tensor2Values));
+            
+                // Create first tensor
+                tensor1 = await vm.runtime.runExtensionOpcode('tensorflow4turbowarp.createTensor', {
+                    VALUES: tensor1Values
+                });
+                logOutput('First tensor created successfully! Tensor ID: ' + tensor1);
+                
+                // Create second tensor
+                tensor2 = await vm.runtime.runExtensionOpcode('tensorflow4turbowarp.createTensor', {
+                    VALUES: tensor2Values
+                });
+                logOutput('Second tensor created successfully! Tensor ID: ' + tensor2);
+                
+                logOutput(`Multiplying tensor ${tensor1} and tensor ${tensor2}...`);
+                resultTensor = await vm.runtime.runExtensionOpcode('tensorflow4turbowarp.multiplyTensors', {
+                    TENSOR1: tensor1,
+                    TENSOR2: tensor2
+                });
+                logOutput('Tensors multiplied successfully!');
+                logOutput('Result tensor ID: ' + resultTensor);
+                
+                // Convert result to string
+                const resultStr = await vm.runtime.runExtensionOpcode('tensorflow4turbowarp.tensorToString', {
+                    TENSOR: resultTensor
+                });
+                logOutput('Result tensor data: ' + resultStr);
+            } catch (error) {
+                logOutput('Error: ' + error.message);
+                console.error('Multiply tensors error details:', error);
+            }
+        });
+        
+        // 5. Convert Tensor to String
+        document.getElementById('tensorToStringBtn').addEventListener('click', async function() {
+            clearOutput();
+            try {
+                // Check if extension is loaded
+                if (!vm.runtime.extensions['tensorflow4turbowarp']?.isLoaded) {
+                    throw new Error('TensorFlow.js not loaded. Please initialize first.');
+                }
+
+                if (!resultTensor) {
+                    throw new Error('Please create a result tensor first by adding or multiplying!');
+                }
+            
+                logOutput(`Converting tensor ${resultTensor} to string...`);
+                const tensorString = await vm.runtime.runExtensionOpcode('tensorflow4turbowarp.tensorToString', {
+                    TENSOR: resultTensor
+                });
+                logOutput('Tensor string representation: ' + tensorString);
+            } catch (error) {
+                logOutput('Error converting tensor to string: ' + error.message);
+                console.error('Tensor to string error details:', error);
+            }
+        });
+        
+        // 6. Dispose Tensor
+        document.getElementById('disposeTensorBtn').addEventListener('click', async function() {
+            clearOutput();
+            try {
+                // Check if extension is loaded
+                if (!vm.runtime.extensions['tensorflow4turbowarp']?.isLoaded) {
+                    throw new Error('TensorFlow.js not loaded. Please initialize first.');
+                }
+
+                if (!resultTensor) {
+                    throw new Error('Please create a result tensor first by adding or multiplying!');
+                }
+            
+                logOutput(`Disposing tensor ${resultTensor}...`);
+                await vm.runtime.runExtensionOpcode('tensorflow4turbowarp.disposeTensor', {
+                    TENSOR: resultTensor
+                });
+                logOutput('Tensor disposed successfully!');
+                
+                // Get remaining tensor count
+                const extension = vm.runtime.extensions['tensorflow4turbowarp'];
+                logOutput(`Remaining tensors: ${Object.keys(extension.tensors).length}`);
+                
+                resultTensor = null;
+            } catch (error) {
+                logOutput('Error disposing tensor: ' + error.message);
+                console.error('Dispose tensor error details:', error);
+            }
+        });
+    </script>
+
+    <div class="log-container">
+        <div class="log-header">Console Log</div>
+        <div id="consoleLog"></div>
+    </div>
+</body>
+</html>
